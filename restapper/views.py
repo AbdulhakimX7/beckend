@@ -238,6 +238,17 @@ class ProductViewSet(RoleMixin, ProtectedDeleteMixin, viewsets.ModelViewSet):
         "destroy": ADMIN_ONLY, "adjust": STAFF,
     }
 
+    def destroy(self, request, *args, **kwargs):
+        """
+        Mahsulotni o'chirishda unga bog'langan kirim/sotuv tarixini ham o'chiradi.
+        Bu amal faqat admin uchun ruxsat etilgan.
+        """
+        with transaction.atomic():
+            product = self.get_object()
+            Movement.objects.filter(product=product).delete()
+            product.delete()
+        return Response(status=204)
+
     @action(detail=True, methods=["post"])
     def adjust(self, request, pk=None):
         """Qaytarish (omborga qaytadi) yoki yaroqsizga chiqarish."""
