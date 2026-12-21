@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 def load_env():
-    """Load local .env without overriding variables supplied by Railway."""
+    """Load local .env without overriding Railway environment variables."""
     path = BASE_DIR / ".env"
     if not path.exists():
         return
@@ -19,8 +19,7 @@ def load_env():
 
 load_env()
 
-# Railway supplies PORT. DEBUG is therefore off by default in production,
-# while local development remains convenient.
+# On Railway PORT is present, so production defaults to DEBUG=False.
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
 DEBUG = os.environ.get("DEBUG", "0" if os.environ.get("PORT") else "1") == "1"
 ALLOWED_HOSTS = [
@@ -93,8 +92,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_REDIRECT_URL = "/api/products/"
 LOGOUT_REDIRECT_URL = "/api/products/"
 
-# Set FRONTEND_URL in Railway to the exact frontend origin, for example:
-# https://your-frontend.up.railway.app
+# Add the deployed frontend's full origin to Railway FRONTEND_URL.
 _front = [
     url.strip().rstrip("/")
     for url in os.environ.get("FRONTEND_URL", "").split(",")
@@ -105,12 +103,11 @@ _extra_csrf = [
     for url in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
     if url.strip()
 ]
-
 CORS_ALLOWED_ORIGINS = _front
 CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(_front + _extra_csrf))
+
 CORS_ALLOWED_ORIGIN_REGEXES = [
     r"^http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):\d+$",
-    # Railway-generated frontend domains. Other hosts must be listed in FRONTEND_URL.
     r"^https://[a-zA-Z0-9-]+\.up\.railway\.app$",
 ]
 
