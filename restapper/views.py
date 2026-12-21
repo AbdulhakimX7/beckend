@@ -1,3 +1,4 @@
+import logging
 import re
 import secrets
 import string
@@ -6,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F, ProtectedError
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -26,6 +27,8 @@ from .models import (ADMIN, ALL_ROLES, SELLER, STOREKEEPER, Debt, LoginCode, Mov
                      Product, Profile, get_role)
 from .reports import build_summary
 from .serializers import (DebtSerializer, MovementSerializer, PartySerializer, ProductSerializer, UserSerializer)
+
+logger = logging.getLogger(__name__)
 
 ADMIN_ONLY = (ADMIN,)
 STAFF = (ADMIN, STOREKEEPER)
@@ -240,14 +243,31 @@ class ProductViewSet(RoleMixin, ProtectedDeleteMixin, viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         """
-        Mahsulotni o'chirishda unga bog'langan kirim/sotuv tarixini ham o'chiradi.
-        Bu amal faqat admin uchun ruxsat etilgan.
+        Mahsulotni va unga bog'langan harakat tarixini bitta transaction ichida o'chiradi.
+        Faqat admin uchun ruxsat etilgan.
         """
-        with transaction.atomic():
-            product = self.get_object()
-            Movement.objects.filter(product=product).delete()
-            product.delete()
-        return Response(status=204)
+        try:
+            with transaction.atomic():
+                product = self.get_object()
+                product_name = product.name
+
+                # PROTECT bilan bog'langan harakatlar avval o'chiriladi.
+                Movement.objects.filter(product_id=product.pk).delete()
+                product.delete()
+
+            return Response(
+                {"detail": f"{product_name} muvaffaqiyatli o'chirildi."},
+                status=200,
+            )
+        except (ProtectedError, IntegrityError):
+            logger.exception("Product delete blocked by related database records.")
+            return Response(
+                {"detail": "Mahsulot boshqa yozuvlarga bog'langan. Bog'liq yozuvlarni tekshiring."},
+                status=400,
+            )
+        except Exception:
+            logger.exception("Unexpected error while deleting product.")
+            raise
 
     @action(detail=True, methods=["post"])
     def adjust(self, request, pk=None):
