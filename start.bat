@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 if not exist venv python -m venv venv || goto err
 call venv\Scripts\activate.bat
-pip install -r requirements.txt || goto err
+pip install -r requirements-local.txt || goto err
 python manage.py makemigrations restapper || goto err
 python manage.py migrate || goto err
 python manage.py seed || goto err

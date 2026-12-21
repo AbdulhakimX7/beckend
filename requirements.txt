@@ -2,3 +2,7 @@ django>=5.0
 djangorestframework
 django-cors-headers
 requests
+gunicorn
+whitenoise
+dj-database-url
+psycopg[binary]

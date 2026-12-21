@@ -45,3 +45,6 @@ QARZDORLARGA ESLATMA (Telegram orqali)
 - Mijoz botga /qarz yozib, faqat o'z qarzini ko'radi.
 - .env: SHOP_NAME (xabardagi do'kon nomi), REMINDER_HOUR, REMINDER_EVERY_DAYS.
 - Yangilash: yangi zipni eski papka ustiga ochsangiz ma'lumotlar saqlanadi, start.bat bazani o'zi yangilaydi.
+
+SERVERGA (RAILWAY) JOYLASH
+Batafsil qo'llanma: RAILWAY-QOLLANMA.txt (loyiha papkasida).
