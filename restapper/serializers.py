@@ -7,7 +7,7 @@ from .models import ROLES, Debt, Movement, Party, Payment, Product, get_role
 
 
 class RoleAwareSerializer(serializers.ModelSerializer):
-    """Ba'zi maydonlarni ma'lum rollardan yashiradi: {"seller": ("buy_price",)}"""
+    """Hide selected fields from users with specific roles."""
 
     hidden_by_role = {}
 
@@ -25,7 +25,8 @@ class ProductSerializer(RoleAwareSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "name", "category", "barcode", "unit", "buy_price", "sell_price", "quantity", "min_quantity"]
+        fields = ["id", "name", "category", "barcode", "unit", "buy_price",
+                  "sell_price", "quantity", "min_quantity"]
         extra_kwargs = {
             "buy_price": {"min_value": Decimal("0")},
             "sell_price": {"min_value": Decimal("0")},
@@ -48,14 +49,15 @@ class ProductSerializer(RoleAwareSerializer):
         if product.quantity > 0:
             request = self.context.get("request")
             Movement.objects.create(
-                product=product, kind=Movement.IN, amount=product.quantity, price=product.buy_price,
-                cost=product.buy_price, note="Boshlang'ich qoldiq",
+                product=product, kind=Movement.IN, amount=product.quantity,
+                price=product.buy_price, cost=product.buy_price,
+                note="Boshlang'ich qoldiq",
                 created_by=request.user if request else None,
             )
         return product
 
     def update(self, instance, validated_data):
-        validated_data.pop("quantity", None)  # qoldiq faqat kirim/chiqim bilan o'zgaradi
+        validated_data.pop("quantity", None)
         return super().update(instance, validated_data)
 
 
@@ -68,8 +70,8 @@ class MovementSerializer(RoleAwareSerializer):
 
     class Meta:
         model = Movement
-        fields = ["id", "product", "product_name", "unit", "kind", "amount", "price", "cost",
-                  "party_name", "user_name", "note", "created_at"]
+        fields = ["id", "product", "product_name", "unit", "kind", "amount",
+                  "price", "cost", "party_name", "user_name", "note", "created_at"]
 
     def get_party_name(self, obj):
         return obj.party.name if obj.party_id else ""
@@ -91,7 +93,7 @@ class PartySerializer(RoleAwareSerializer):
         return bool(obj.telegram_chat_id)
 
     def get_balance(self, obj):
-        return sum((d.remaining for d in obj.debts.all()), Decimal("0"))
+        return sum((debt.remaining for debt in obj.debts.all()), Decimal("0"))
 
 
 class PaymentSerializer(serializers.ModelSerializer):
@@ -111,14 +113,14 @@ class DebtSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Debt
-        fields = ["id", "party", "party_name", "party_kind", "party_phone", "party_telegram", "amount", "paid",
-                  "remaining", "overdue", "note", "due_date", "last_reminded", "created_at", "payments"]
+        fields = ["id", "party", "party_name", "party_kind", "party_phone",
+                  "party_telegram", "amount", "paid", "remaining", "overdue",
+                  "note", "due_date", "last_reminded", "created_at", "payments"]
         read_only_fields = ["paid", "created_at", "last_reminded"]
+        extra_kwargs = {"amount": {"min_value": Decimal("0.01")}}
 
     def get_party_telegram(self, obj):
         return bool(obj.party.telegram_chat_id)
-
-        extra_kwargs = {"amount": {"min_value": Decimal("0.01")}}
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -130,7 +132,8 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "username", "full_name", "role", "approved", "password", "telegram_linked"]
+        fields = ["id", "username", "full_name", "role", "approved",
+                  "password", "telegram_linked"]
 
     def get_telegram_linked(self, obj):
         profile = getattr(obj, "profile", None)
@@ -140,7 +143,9 @@ class UserSerializer(serializers.ModelSerializer):
         profile = validated_data.pop("profile", {})
         password = validated_data.pop("password", None)
         if not password:
-            raise serializers.ValidationError({"password": "Parol kiriting (kamida 6 belgi)."})
+            raise serializers.ValidationError({
+                "password": "Parol kiriting (kamida 6 belgi)."
+            })
         user = User(**validated_data)
         user.set_password(password)
         user.save()
